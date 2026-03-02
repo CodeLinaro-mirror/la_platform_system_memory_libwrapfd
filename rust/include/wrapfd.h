@@ -111,8 +111,8 @@ int32_t wrapfd_rewrap(int32_t wrapfd, uint64_t prot);
 /**
  * wrapfd_empty() - Empty the wrap and closes the internal buffer.
  * @wrapfd: The wrapfd. The contents of this wrapfd are empty after this call.
- *     The wrapfd itself is closed by this call; the caller does not need to
- *     close it.
+ *     This empties the content, but the user is still responsible for
+ *     closing the wrapfd itself.
  *
  * Return: 0 on success or -1 on failure, and errno is set.
  */
