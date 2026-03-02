@@ -30,6 +30,10 @@ struct WrapfdDriver* wrapfd_driver_new();
 
 /**
  * wrapfd_driver_destroy() - Deallocates resources for a WrapfdDriver instance.
+ *
+ * This does not destroy the wrapfds that has been created with
+ * wrapfd_driver_wrap().
+ *
  * @driver: An opaque pointer to the WrapfdDrive instance.
  */
 void wrapfd_driver_destroy(struct WrapfdDriver* driver);
