@@ -257,7 +257,7 @@ pub unsafe extern "C" fn wrapfd_driver_wrap(
     driver: *mut WrapfdDriver,
     fd: RawFd,
     prot: u64,
-) -> i32 {
+) -> RawFd {
     if driver.is_null() {
         set_errno(Errno(libc::EINVAL));
         return -1;
@@ -378,7 +378,7 @@ pub unsafe extern "C" fn wrapfd_load(
 /// # Arguments
 /// - `wrapfd`: An fd from [WrapfdDriver::wrap].
 #[no_mangle]
-pub unsafe extern "C" fn wrapfd_rewrap(wrapfd: RawFd, prot: u64) -> i32 {
+pub unsafe extern "C" fn wrapfd_rewrap(wrapfd: RawFd, prot: u64) -> RawFd {
     // SAFETY: Caller gives us an fd; we take ownership as required by the wrap() method.
     let owned_fd = unsafe { OwnedFd::from_raw_fd(wrapfd) };
     handle_nix_result(rewrap(owned_fd, prot), |new_fd| new_fd.into_raw_fd())
