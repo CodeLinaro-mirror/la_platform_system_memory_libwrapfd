@@ -30,6 +30,10 @@ struct WrapfdDriver* wrapfd_driver_new();
 
 /**
  * wrapfd_driver_destroy() - Deallocates resources for a WrapfdDriver instance.
+ *
+ * This does not destroy the wrapfds that has been created with
+ * wrapfd_driver_wrap().
+ *
  * @driver: An opaque pointer to the WrapfdDrive instance.
  */
 void wrapfd_driver_destroy(struct WrapfdDriver* driver);
@@ -48,7 +52,7 @@ void wrapfd_driver_destroy(struct WrapfdDriver* driver);
  *
  * Return: An fd on success or -1 on failure, and errno is set.
  */
-int32_t wrapfd_driver_wrap(struct WrapfdDriver* driver, int32_t fd, uint64_t prot);
+int wrapfd_driver_wrap(struct WrapfdDriver* driver, int fd, uint64_t prot);
 
 enum WrapfdState : uint64_t {
     WRAPFD_STATE_EMPTY = 0,
@@ -65,7 +69,7 @@ enum WrapfdState : uint64_t {
  *
  * Return: 0 on success or -1 on failure, and errno is set.
  */
-int32_t wrapfd_driver_get_state(struct WrapfdDriver* driver, int32_t wrapfd, uint64_t* state_out);
+int32_t wrapfd_driver_get_state(struct WrapfdDriver* driver, int wrapfd, uint64_t* state_out);
 
 /**
  * wrapfd_get() - Get ownership of buffer.
@@ -73,7 +77,7 @@ int32_t wrapfd_driver_get_state(struct WrapfdDriver* driver, int32_t wrapfd, uin
  *
  * Return: 0 on success or -1 on failure, and errno is set.
  */
-int32_t wrapfd_get(int32_t wrapfd);
+int32_t wrapfd_get(int wrapfd);
 
 /**
  * wrapfd_put() - Release ownership of buffer.
@@ -81,7 +85,7 @@ int32_t wrapfd_get(int32_t wrapfd);
  *
  * Return: 0 on success or -1 on failure, and errno is set.
  */
-int32_t wrapfd_put(int32_t wrapfd);
+int32_t wrapfd_put(int wrapfd);
 
 /**
  * wrapfd_load() - Loads a segment of a file into the buffer at the given
@@ -94,7 +98,7 @@ int32_t wrapfd_put(int32_t wrapfd);
  *
  * Return: 0 on success or -1 on failure, and errno is set.
  */
-int32_t wrapfd_load(int32_t wrapfd, int32_t file, uint64_t file_offset, uint64_t buf_offset,
+int32_t wrapfd_load(int wrapfd, int file, uint64_t file_offset, uint64_t buf_offset,
                     uint64_t len);
 
 /**
@@ -106,17 +110,17 @@ int32_t wrapfd_load(int32_t wrapfd, int32_t file, uint64_t file_offset, uint64_t
  *
  * Return: the new wrapfd on success or -1 on failure, and errno is set.
  */
-int32_t wrapfd_rewrap(int32_t wrapfd, uint64_t prot);
+int wrapfd_rewrap(int wrapfd, uint64_t prot);
 
 /**
  * wrapfd_empty() - Empty the wrap and closes the internal buffer.
  * @wrapfd: The wrapfd. The contents of this wrapfd are empty after this call.
- *     The wrapfd itself is closed by this call; the caller does not need to
- *     close it.
+ *     This empties the content, but the user is still responsible for
+ *     closing the wrapfd itself.
  *
  * Return: 0 on success or -1 on failure, and errno is set.
  */
-int32_t wrapfd_empty(int32_t wrapfd);
+int32_t wrapfd_empty(int wrapfd);
 
 /**
  * wrapfd_allow_guests() - Allow non-owner processes to map the buffer.
@@ -124,7 +128,7 @@ int32_t wrapfd_empty(int32_t wrapfd);
  *
  * Return: 0 on success or -1 on failure, and errno is set.
  */
-int32_t wrapfd_allow_guests(int32_t wrapfd);
+int32_t wrapfd_allow_guests(int wrapfd);
 
 /**
  * wrapfd_prohibit_guests() - Disallow non-owner processes to map the buffer.
@@ -132,6 +136,6 @@ int32_t wrapfd_allow_guests(int32_t wrapfd);
  *
  * Return: 0 on success or -1 on failure, and errno is set.
  */
-int32_t wrapfd_prohibit_guests(int32_t wrapfd);
+int32_t wrapfd_prohibit_guests(int wrapfd);
 
 #endif  // LIBWRAPFD_WRAPFD_H
