@@ -52,40 +52,39 @@ void wrapfd_driver_destroy(struct WrapfdDriver* driver);
  *
  * Return: An fd on success or -1 on failure, and errno is set.
  */
-int wrapfd_driver_wrap(struct WrapfdDriver* driver, int fd, uint64_t prot);
+int wrapfd_driver_wrap(struct WrapfdDriver* driver, int fd, int prot);
 
-enum WrapfdState : uint64_t {
+enum WrapfdState : uint32_t {
     WRAPFD_STATE_EMPTY = 0,
     WRAPFD_STATE_RDONLY = 1,
     WRAPFD_STATE_RDWR = 2,
 };
 
 /**
- * wrapfd_driver_get_state() - Query the state of a wrapfd.
- * @driver: The opaque pointer to the WrapfdDriver instance.
+ * wrapfd_get_state() - Query the state of a wrapfd.
  * @wrapfd: The wrapfd to query.
  * @state_out: A pointer to where to store the state of the wrapfd. Values are
  *     one of the WrapfdState enum values.
  *
  * Return: 0 on success or -1 on failure, and errno is set.
  */
-int32_t wrapfd_driver_get_state(struct WrapfdDriver* driver, int wrapfd, uint64_t* state_out);
+int32_t wrapfd_get_state(int wrapfd, uint32_t* state_out);
 
 /**
- * wrapfd_get() - Get ownership of buffer.
+ * wrapfd_acquire_ownership() - Get ownership of buffer.
  * @wrapfd: The wrapfd.
  *
  * Return: 0 on success or -1 on failure, and errno is set.
  */
-int32_t wrapfd_get(int wrapfd);
+int32_t wrapfd_acquire_ownership(int wrapfd);
 
 /**
- * wrapfd_put() - Release ownership of buffer.
+ * wrapfd_release_ownership() - Release ownership of buffer.
  * @wrapfd: The wrapfd.
  *
  * Return: 0 on success or -1 on failure, and errno is set.
  */
-int32_t wrapfd_put(int wrapfd);
+int32_t wrapfd_release_ownership(int wrapfd);
 
 /**
  * wrapfd_load() - Loads a segment of a file into the buffer at the given
@@ -110,7 +109,7 @@ int32_t wrapfd_load(int wrapfd, int file, uint64_t file_offset, uint64_t buf_off
  *
  * Return: the new wrapfd on success or -1 on failure, and errno is set.
  */
-int wrapfd_rewrap(int wrapfd, uint64_t prot);
+int wrapfd_rewrap(int wrapfd, int prot);
 
 /**
  * wrapfd_empty() - Empty the wrap and closes the internal buffer.
