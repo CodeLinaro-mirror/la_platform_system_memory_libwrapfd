@@ -14,7 +14,6 @@
 
 //! Wrappers for wrapfd driver.
 
-use errno::{set_errno, Errno};
 use nix::fcntl::{open, OFlag};
 use nix::sys::stat::Mode;
 use std::os::fd::FromRawFd;
@@ -211,10 +210,7 @@ pub fn prohibit_guests(wrapfd: BorrowedFd) -> nix::Result<()> {
 fn handle_nix_result<T>(res: nix::Result<T>, success: impl FnOnce(T) -> i32) -> i32 {
     match res {
         Ok(v) => success(v),
-        Err(e) => {
-            set_errno(Errno(e as i32));
-            -1
-        }
+        Err(e) => -(e as i32),
     }
 }
 
@@ -261,8 +257,7 @@ pub unsafe extern "C" fn wrapfd_driver_wrap(
     prot: i32,
 ) -> RawFd {
     if driver.is_null() {
-        set_errno(Errno(libc::EINVAL));
-        return -1;
+        return -libc::EINVAL;
     }
 
     // SAFETY: Caller provides a valid pointer to a WrapfdDriver and we know it is not NULL.
@@ -287,8 +282,7 @@ pub unsafe extern "C" fn wrapfd_driver_wrap(
 #[no_mangle]
 pub unsafe extern "C" fn wrapfd_get_state(wrapfd: RawFd, state_out: *mut u32) -> i32 {
     if state_out.is_null() {
-        set_errno(Errno(libc::EINVAL));
-        return -1;
+        return -libc::EINVAL;
     }
 
     // SAFETY:  Caller provides a valid wrapfd and it remains valid while the fd is borrowed.
