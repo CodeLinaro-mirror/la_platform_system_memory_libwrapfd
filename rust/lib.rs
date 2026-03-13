@@ -29,6 +29,7 @@ mod ioctls;
 
 bitflags::bitflags! {
     /// Represents Wrapfd state.
+    #[derive(Debug, PartialEq)]
     pub struct WrapfdState : CWrapfdState {
         /// Wrapfd is empty.
         const EMPTY  = WrapfdState_WRAPFD_STATE_EMPTY;
