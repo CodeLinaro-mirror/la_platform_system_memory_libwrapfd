@@ -34,7 +34,7 @@ struct WrapfdDriver* wrapfd_driver_new();
  * This does not destroy the wrapfds that has been created with
  * wrapfd_driver_wrap().
  *
- * @driver: An opaque pointer to the WrapfdDrive instance.
+ * @driver: An opaque pointer to the WrapfdDriver instance.
  */
 void wrapfd_driver_destroy(struct WrapfdDriver* driver);
 
@@ -44,11 +44,9 @@ void wrapfd_driver_destroy(struct WrapfdDriver* driver);
  * @fd: The fd to wrap.
  * @prot: A bitmask of permissions to apply (e.g. PROT_READ | PROT_WRITE).
  *
- * It is important to note that ownership of @fd is given to this function
- * so the caller must not try to close(@fd) after this call.
- *
  * The fd that is returned wraps @fd, and can be used with the wrapfd functions
- * to control how the underlying file can be mapped.
+ * to control how the underlying file can be mapped. The caller is responsible
+ * for managing @fd after this call returns.
  *
  * Returns:
  * An fd on success.
@@ -139,8 +137,7 @@ int32_t wrapfd_load(int wrapfd, int file, uint64_t file_offset, uint64_t buf_off
 /**
  * wrapfd_rewrap() - Move the buffer into a new wrap.
  * @wrapfd: The wrapfd. The contents of this wrapfd are empty after this call.
- *     The wrapfd itself is closed by this call; the caller does not need to
- *     close it.
+ *     The caller is still responsible for managing @wrapfd after this call returns.
  * @prot: New prot bitmask.
  *
  * Returns:
@@ -160,8 +157,7 @@ int wrapfd_rewrap(int wrapfd, int prot);
 /**
  * wrapfd_empty() - Empty the wrap and closes the internal buffer.
  * @wrapfd: The wrapfd. The contents of this wrapfd are empty after this call.
- *     This empties the content, but the user is still responsible for
- *     closing the wrapfd itself.
+ *     The caller is responsible for managing @wrapfd after this call returns.
  *
  * Returns:
  * 0 on success

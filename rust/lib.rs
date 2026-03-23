@@ -56,13 +56,13 @@ impl WrapfdDriver {
     /// - `fd`: The fd to wrap
     /// - `prot`: Protection flags. Either `PROT_NONE` or bitwise-or of some or all
     ///   of `PROT_READ`, `PROT_WRITE`, and `PROT_EXEC`.
-    pub fn wrap(&self, fd: OwnedFd, prot: i32) -> nix::Result<OwnedFd> {
+    pub fn wrap(&self, fd: BorrowedFd, prot: i32) -> nix::Result<OwnedFd> {
         let wrap =
             ioctls::wrapfd_wrap { fd: fd.as_raw_fd() as u32, prot: prot as u32, reserved: 0 };
         // SAFETY: The wrapfd_wrap_ioctl is a generated ioctl.
         let raw_fd = unsafe { ioctls::wrapfd_wrap_ioctl(self.dev_fd.as_raw_fd(), &wrap) }?;
         // SAFETY: raw_fd is a new, valid file descriptor returned by the kernel
-        // from a successful ioctl call, and we are taking ownership of it.
+        // from a successful ioctl call.
         Ok(unsafe { OwnedFd::from_raw_fd(raw_fd) })
     }
 }
@@ -166,13 +166,13 @@ pub fn load(
 ///
 /// # Arguments
 /// - `wrapfd`: An fd from [WrapfdDriver::wrap].
-pub fn rewrap(wrapfd: OwnedFd, prot: i32) -> nix::Result<OwnedFd> {
+pub fn rewrap(wrapfd: BorrowedFd, prot: i32) -> nix::Result<OwnedFd> {
     let rewrap = ioctls::wrapfd_rewrap { prot: prot as u32, pad: 0, reserved: 0 };
     // SAFETY: The wrapfd_rewrap_ioctl is a generated ioctl. `rewrap` is a valid
     // pointer.
     let raw_fd = unsafe { ioctls::wrapfd_rewrap_ioctl(wrapfd.as_raw_fd(), &rewrap) }?;
     // SAFETY: raw_fd is a new, valid file descriptor returned by the kernel
-    // from a successful ioctl call, and we are taking ownership of it.
+    // from a successful ioctl call.
     Ok(unsafe { OwnedFd::from_raw_fd(raw_fd) })
 }
 
@@ -181,8 +181,7 @@ pub fn rewrap(wrapfd: OwnedFd, prot: i32) -> nix::Result<OwnedFd> {
 /// # Arguments
 /// - `wrapfd`: An fd from [WrapfdDriver::wrap].
 pub fn empty(wrapfd: BorrowedFd) -> nix::Result<()> {
-    // SAFETY: The wrapfd_empty_ioctl is a generated ioctl. The OwnedFd is
-    // consumed, ensuring the fd (the wrap) is closed after this operation.
+    // SAFETY: The wrapfd_empty_ioctl is a generated ioctl.
     unsafe { ioctls::wrapfd_empty_ioctl(wrapfd.as_raw_fd())? };
     Ok(())
 }
@@ -243,13 +242,13 @@ pub unsafe extern "C" fn wrapfd_driver_destroy(driver: *mut WrapfdDriver) {
 /// # Safety
 /// The caller ensures that `driver` is from [wrapfd_driver_new].
 ///
-/// The caller donates the ownership of `fd` to this function.
+/// The caller ensures that `fd` is a valid file descriptor and remains valid throughout this call.
 ///
 /// # Arguments
 /// - `driver`: A pointer to a WrapfdDriver instance.
-/// - `fd`: The fd to wrap. The FD is consumed by this function.
+/// - `fd`: The fd to wrap.
 /// - `prot`: Protection flags. Either `PROT_NONE` or bitwise-or of some or all
-///   of `PROT_READ`, `PROT_WRITE`, and `PROT_EXEC`.
+///   of `PROT_READ`, `PROT_WRITE`.
 #[no_mangle]
 pub unsafe extern "C" fn wrapfd_driver_wrap(
     driver: *mut WrapfdDriver,
@@ -262,10 +261,10 @@ pub unsafe extern "C" fn wrapfd_driver_wrap(
 
     // SAFETY: Caller provides a valid pointer to a WrapfdDriver and we know it is not NULL.
     let driver = unsafe { &*driver };
-    // SAFETY: Caller gives us an fd; we take ownership as required by the wrap() method.
-    let owned_input_fd = unsafe { OwnedFd::from_raw_fd(fd) };
+    // SAFETY: Caller ensures that fd is valid and remains valid throughout this call.
+    let borrowed_input_fd = unsafe { BorrowedFd::borrow_raw(fd) };
 
-    handle_nix_result(driver.wrap(owned_input_fd, prot), |new_fd| new_fd.into_raw_fd())
+    handle_nix_result(driver.wrap(borrowed_input_fd, prot), |new_fd| new_fd.into_raw_fd())
 }
 
 /// Gets the state of a wrapfd.
@@ -360,15 +359,17 @@ pub unsafe extern "C" fn wrapfd_load(
 ///
 /// # Safety
 /// The caller ensures that `wrapfd` is a valid file descriptor from [wrapfd_driver_wrap]
-/// throughout the call. The caller donates the ownership of `wrapfd` to this function.
+/// throughout the call.
+///
+// The caller ensures that `wrapfd` is a valid file descriptor throughout this call.
 ///
 /// # Arguments
 /// - `wrapfd`: An fd from [WrapfdDriver::wrap].
 #[no_mangle]
 pub unsafe extern "C" fn wrapfd_rewrap(wrapfd: RawFd, prot: i32) -> RawFd {
-    // SAFETY: Caller gives us an fd; we take ownership as required by the wrap() method.
-    let owned_fd = unsafe { OwnedFd::from_raw_fd(wrapfd) };
-    handle_nix_result(rewrap(owned_fd, prot), |new_fd| new_fd.into_raw_fd())
+    // SAFETY: Caller provides a valid fd.
+    let borrowed_fd = unsafe { BorrowedFd::borrow_raw(wrapfd) };
+    handle_nix_result(rewrap(borrowed_fd, prot), |new_fd| new_fd.into_raw_fd())
 }
 
 /// Free the wrapped buffer.
