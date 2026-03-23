@@ -57,7 +57,7 @@ void wrapfd_driver_destroy(struct WrapfdDriver* driver);
  * -ENOMEM if the kernel could not allocate memory to satisfy the request.
  * -EMFILE if the process reaches the limit of total number of open files.
  */
-int wrapfd_driver_wrap(struct WrapfdDriver* driver, int fd, int prot);
+int wrapfd_driver_wrap(const struct WrapfdDriver* driver, int fd, int prot);
 
 enum WrapfdState : uint32_t {
     WRAPFD_STATE_EMPTY = 0,
