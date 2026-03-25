@@ -73,3 +73,23 @@ rust_library {
     apex_available: ["com.android.npumanager"],
     min_sdk_version: "36",
 }
+
+rust_test {
+    name: "libwrapfd_test",
+    test_suites: ["general-tests"],
+    srcs: ["tests.rs"],
+    rustlibs: [
+        "libdmabufheap_rust",
+        "libgoogletest_rust",
+        "liblibc",
+        "liblog_rust",
+        "libmemmap2",
+        "libnix",
+        "libpage_size",
+        "librand",
+        "libtempfile",
+        "libwrapfd_rust",
+    ],
+    auto_gen_config: true,
+    require_root: true,
+}
