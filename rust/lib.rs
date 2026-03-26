@@ -59,15 +59,13 @@ impl WrapfdDriver {
     /// - `prot`: Protection flags. Either `PROT_NONE` or bitwise-or of some or all
     ///   of `PROT_READ`, `PROT_WRITE`, and `PROT_EXEC`.
     pub fn wrap(&self, fd: BorrowedFd, prot: i32) -> nix::Result<OwnedFd> {
-        package_into_nix_result(
-            // SAFETY: The driver instance is valid, wrapfd_driver_wrap() does not mutate it, and fd
-            // remains valid as long as it is borrowed.
-            unsafe { wrapfd_driver_wrap(self as *const WrapfdDriver, fd.as_raw_fd(), prot) },
-            |wrapfd| {
-                // SAFETY: raw_fd is a new, valid file descriptor.
-                Ok(unsafe { OwnedFd::from_raw_fd(wrapfd) })
-            },
-        )
+        // SAFETY: The driver instance is valid, wrapfd_driver_wrap() does not mutate it, and fd
+        // remains valid as long as it is borrowed.
+        let res = unsafe { wrapfd_driver_wrap(self as *const WrapfdDriver, fd.as_raw_fd(), prot) };
+        package_into_nix_result(res).map(|wrapfd| {
+            // SAFETY: raw_fd is a new, valid file descriptor.
+            unsafe { OwnedFd::from_raw_fd(wrapfd) }
+        })
     }
 }
 
@@ -77,11 +75,9 @@ impl WrapfdDriver {
 /// - `wrapfd`: The fd to get the state of.
 pub fn get_state(wrapfd: BorrowedFd) -> nix::Result<WrapfdState> {
     let mut state: u32 = 0;
-    package_into_nix_result(
-        // SAFETY: wrapfd remains valid as long as it is borrowed.
-        unsafe { wrapfd_get_state(wrapfd.as_raw_fd(), &mut state as *mut u32) },
-        |_| Ok(WrapfdState::from_bits_retain(state)),
-    )
+    // SAFETY: wrapfd remains valid as long as it is borrowed.
+    let res = unsafe { wrapfd_get_state(wrapfd.as_raw_fd(), &mut state as *mut u32) };
+    package_into_nix_result(res).map(|_| WrapfdState::from_bits_retain(state))
 }
 
 /// Acquire buffer ownership.
@@ -155,11 +151,11 @@ pub fn load(
     buf_offset: u64,
     len: u64,
 ) -> nix::Result<()> {
-    package_into_nix_result(
-        // SAFETY: wrapfd and file remain valid throughout this call since they are borrowed fds.
-        unsafe { wrapfd_load(wrapfd.as_raw_fd(), file.as_raw_fd(), file_offset, buf_offset, len) },
-        |_| Ok(()),
-    )
+    // SAFETY: wrapfd and file remain valid throughout this call since they are borrowed fds.
+    let res =
+        unsafe { wrapfd_load(wrapfd.as_raw_fd(), file.as_raw_fd(), file_offset, buf_offset, len) };
+    package_into_nix_result(res)?;
+    Ok(())
 }
 
 /// Move the buffer into a new wrap.
@@ -167,14 +163,12 @@ pub fn load(
 /// # Arguments
 /// - `wrapfd`: An fd from [WrapfdDriver::wrap].
 pub fn rewrap(wrapfd: BorrowedFd, prot: i32) -> nix::Result<OwnedFd> {
-    package_into_nix_result(
-        // SAFETY: wrapfd remains valid as long as it is borrowed by this function.
-        unsafe { wrapfd_rewrap(wrapfd.as_raw_fd(), prot) },
-        |new_fd| {
-            // SAFETY: raw_fd is a new, valid file descriptor.
-            Ok(unsafe { OwnedFd::from_raw_fd(new_fd) })
-        },
-    )
+    // SAFETY: wrapfd remains valid as long as it is borrowed by this function.
+    let res = unsafe { wrapfd_rewrap(wrapfd.as_raw_fd(), prot) };
+    package_into_nix_result(res).map(|new_fd| {
+        // SAFETY: raw_fd is a new, valid file descriptor.
+        unsafe { OwnedFd::from_raw_fd(new_fd) }
+    })
 }
 
 /// Free the wrapped buffer.
@@ -207,21 +201,11 @@ pub fn prohibit_guests(wrapfd: BorrowedFd) -> nix::Result<()> {
     Ok(())
 }
 
-fn unpackage_nix_result<T>(res: nix::Result<T>, success: impl FnOnce(T) -> i32) -> i32 {
-    match res {
-        Ok(v) => success(v),
-        Err(e) => -(e as i32),
-    }
-}
-
-fn package_into_nix_result<T>(
-    res: i32,
-    success: impl FnOnce(i32) -> nix::Result<T>,
-) -> nix::Result<T> {
+fn package_into_nix_result(res: i32) -> nix::Result<i32> {
     if res < 0 {
         return Err(Errno::from_raw(-res));
     }
-    success(res)
+    Ok(res)
 }
 
 /// Create an instance of a WrapfdDriver and opens the /dev/wrapfd node.
@@ -273,10 +257,8 @@ pub unsafe extern "C" fn wrapfd_driver_wrap(
     let wrap = ioctls::wrapfd_wrap { fd: fd as u32, prot: prot as u32, reserved: 0 };
     // SAFETY: Caller provides a valid pointer to a WrapfdDriver, and we know it is not NULL.
     // The wrapfd_wrap_ioctl is a generated ioctl.
-    unpackage_nix_result(
-        unsafe { ioctls::wrapfd_wrap_ioctl((*driver).dev_fd.as_raw_fd(), &wrap) },
-        |new_fd| new_fd,
-    )
+    let res = unsafe { ioctls::wrapfd_wrap_ioctl((*driver).dev_fd.as_raw_fd(), &wrap) };
+    res.unwrap_or_else(|e| -(e as i32))
 }
 
 /// Gets the state of a wrapfd.
@@ -299,12 +281,15 @@ pub unsafe extern "C" fn wrapfd_get_state(wrapfd: RawFd, state_out: *mut u32) ->
     let mut get_state = ioctls::wrapfd_get_state { state: 0, pad: 0, reserved: 0 };
     // SAFETY: The wrapfd_get_state_ioctl is a generated ioctl. Caller guarantees wrapfd
     // and state_out remain valid throughout this call.
-    unpackage_nix_result(unsafe { ioctls::wrapfd_get_state_ioctl(wrapfd, &mut get_state) }, |_| {
-        // SAFETY: Caller provides a valid pointer to store the output and we know it is not
-        // NULL.
-        unsafe { *state_out = get_state.state };
-        0
-    })
+    match unsafe { ioctls::wrapfd_get_state_ioctl(wrapfd, &mut get_state) } {
+        Ok(_) => {
+            // SAFETY: Caller provides a valid pointer to store the output and we know it is not
+            // NULL.
+            unsafe { *state_out = get_state.state };
+            0
+        }
+        Err(e) => -(e as i32),
+    }
 }
 
 /// Acquire buffer ownership.
@@ -319,7 +304,8 @@ pub unsafe extern "C" fn wrapfd_get_state(wrapfd: RawFd, state_out: *mut u32) ->
 pub unsafe extern "C" fn wrapfd_acquire_ownership(wrapfd: RawFd) -> i32 {
     // SAFETY: The wrapfd_acquire_ownership_ioctl is a generated ioctl and
     // the caller guarantees the fd remains valid throughout this call.
-    unpackage_nix_result(unsafe { ioctls::wrapfd_acquire_ownership_ioctl(wrapfd) }, |_| 0)
+    let res = unsafe { ioctls::wrapfd_acquire_ownership_ioctl(wrapfd) };
+    res.map_or_else(|e| -(e as i32), |_| 0)
 }
 
 /// Release buffer ownership.
@@ -334,7 +320,8 @@ pub unsafe extern "C" fn wrapfd_acquire_ownership(wrapfd: RawFd) -> i32 {
 pub unsafe extern "C" fn wrapfd_release_ownership(wrapfd: RawFd) -> i32 {
     // SAFETY: The wrapfd_release_ownership_ioctl is a generated ioctl and
     // the caller guarantees the fd remains valid throughout this call.
-    unpackage_nix_result(unsafe { ioctls::wrapfd_release_ownership_ioctl(wrapfd) }, |_| 0)
+    let res = unsafe { ioctls::wrapfd_release_ownership_ioctl(wrapfd) };
+    res.map_or_else(|e| -(e as i32), |_| 0)
 }
 
 /// Loads a segment of a file into the buffer at the given offset.
@@ -368,12 +355,10 @@ pub unsafe extern "C" fn wrapfd_load(
         len,
         reserved: 0,
     };
-    unpackage_nix_result(
-        // SAFETY: The wrapfd_load_ioctl is a generated ioctl. Caller guarantees
-        // that the wrapfd and file fd remain valid throughout this call.
-        unsafe { ioctls::wrapfd_load_ioctl(wrapfd, &load) },
-        |_| 0,
-    )
+    // SAFETY: The wrapfd_load_ioctl is a generated ioctl. Caller guarantees that the wrapfd and
+    // file fd remain valid throughout this call.
+    let res = unsafe { ioctls::wrapfd_load_ioctl(wrapfd, &load) };
+    res.map_or_else(|e| -(e as i32), |_| 0)
 }
 
 /// Move the buffer into a new wrap.
@@ -389,12 +374,10 @@ pub unsafe extern "C" fn wrapfd_load(
 #[no_mangle]
 pub unsafe extern "C" fn wrapfd_rewrap(wrapfd: RawFd, prot: i32) -> RawFd {
     let rewrap = ioctls::wrapfd_rewrap { prot: prot as u32, pad: 0, reserved: 0 };
-    unpackage_nix_result(
-        // SAFETY: The wrapfd_rewrap_ioctl is a generated ioctl. Caller guarantees wrapfd is
-        // a valid fd throughout this call.
-        unsafe { ioctls::wrapfd_rewrap_ioctl(wrapfd, &rewrap) },
-        |new_fd| new_fd,
-    )
+    // SAFETY: The wrapfd_rewrap_ioctl is a generated ioctl. Caller guarantees wrapfd is a valid
+    // fd throughout this call.
+    let res = unsafe { ioctls::wrapfd_rewrap_ioctl(wrapfd, &rewrap) };
+    res.unwrap_or_else(|e| -(e as i32))
 }
 
 /// Free the wrapped buffer.
@@ -406,13 +389,10 @@ pub unsafe extern "C" fn wrapfd_rewrap(wrapfd: RawFd, prot: i32) -> RawFd {
 /// - `wrapfd`: An fd from [WrapfdDriver::wrap].
 #[no_mangle]
 pub unsafe extern "C" fn wrapfd_empty(wrapfd: RawFd) -> i32 {
-    // SAFETY:  Caller provides a valid wrapfd and it remains valid while the fd is borrowed.
-    unpackage_nix_result(
-        // SAFETY: The wrapfd_empty_ioctl is a generated ioctl and caller guarantees that the
-        // wrapfd remains valid throughout this call.
-        unsafe { ioctls::wrapfd_empty_ioctl(wrapfd) },
-        |_| 0,
-    )
+    // SAFETY: The wrapfd_empty_ioctl is a generated ioctl and caller guarantees that the
+    // wrapfd remains valid throughout this call.
+    let res = unsafe { ioctls::wrapfd_empty_ioctl(wrapfd) };
+    res.map_or_else(|e| -(e as i32), |_| 0)
 }
 
 /// Allow non-owner processes to map the buffer.
@@ -425,12 +405,10 @@ pub unsafe extern "C" fn wrapfd_empty(wrapfd: RawFd) -> i32 {
 /// - `wrapfd`: An fd from [WrapfdDriver::wrap].
 #[no_mangle]
 pub unsafe extern "C" fn wrapfd_allow_guests(wrapfd: RawFd) -> i32 {
-    unpackage_nix_result(
-        // SAFETY: The wrapfd_allow_guests_ioctl is a generated ioctl. Caller
-        // guarantees that wrapfd remains valid throughout this call.
-        unsafe { ioctls::wrapfd_allow_guests_ioctl(wrapfd) },
-        |_| 0,
-    )
+    // SAFETY: The wrapfd_allow_guests_ioctl is a generated ioctl. Caller guarantees that wrapfd
+    // remains valid throughout this call.
+    let res = unsafe { ioctls::wrapfd_allow_guests_ioctl(wrapfd) };
+    res.map_or_else(|e| -(e as i32), |_| 0)
 }
 
 /// Disallow non-owner processes from mapping the buffer.
@@ -443,10 +421,8 @@ pub unsafe extern "C" fn wrapfd_allow_guests(wrapfd: RawFd) -> i32 {
 /// - `wrapfd`: An fd from [WrapfdDriver::wrap].
 #[no_mangle]
 pub unsafe extern "C" fn wrapfd_prohibit_guests(wrapfd: RawFd) -> i32 {
-    unpackage_nix_result(
-        // SAFETY: The wrapfd_prohibit_guests_ioctl is a generated ioctl. Caller guarantees
-        // that wrapfd remains valid throughout this call.
-        unsafe { ioctls::wrapfd_prohibit_guests_ioctl(wrapfd) },
-        |_| 0,
-    )
+    // SAFETY: The wrapfd_prohibit_guests_ioctl is a generated ioctl. Caller guarantees that wrapfd
+    // remains valid throughout this call.
+    let res = unsafe { ioctls::wrapfd_prohibit_guests_ioctl(wrapfd) };
+    res.map_or_else(|e| -(e as i32), |_| 0)
 }
