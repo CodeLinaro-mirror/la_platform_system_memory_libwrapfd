@@ -23,21 +23,22 @@ const WRAPFD_DEV_IOC: u8 = 0xBC;
 
 #[repr(C)]
 pub(crate) struct wrapfd_wrap {
-    pub fd: i64,   /* [in] file to wrap */
-    pub prot: u64, /* [in] protection bits */
+    pub fd: u32,   /* [in] file to wrap */
+    pub prot: u32, /* [in] protection bits */
     pub reserved: u64,
 }
 
 #[repr(C)]
 pub(crate) struct wrapfd_get_state {
-    pub fd: i64,    /* [in] wrapfd to get info */
-    pub state: u64, /* [out] wrapfd content state */
+    pub state: u32, /* [out] wrapfd content state */
+    pub pad: u32,
     pub reserved: u64,
 }
 
 #[repr(C)]
 pub(crate) struct wrapfd_load {
-    pub fd: i64,        /* [in] file to load */
+    pub fd: u32, /* [in] file to load */
+    pub pad: u32,
     pub file_offs: u64, /* [in] file offset */
     pub buf_offs: u64,  /* [in] buffer offset */
     pub len: u64,       /* [in] number of bytes to load */
@@ -46,17 +47,18 @@ pub(crate) struct wrapfd_load {
 
 #[repr(C)]
 pub(crate) struct wrapfd_rewrap {
-    pub prot: u64, /* [in] protection bits */
+    pub prot: u32, /* [in] protection bits */
+    pub pad: u32,
     pub reserved: u64,
 }
 
 /* ioctls for /dev/wrapfd */
 ioctl_write_ptr!(wrapfd_wrap_ioctl, WRAPFD_DEV_IOC, 0, wrapfd_wrap);
-ioctl_readwrite!(wrapfd_get_state_ioctl, WRAPFD_DEV_IOC, 1, wrapfd_get_state);
 
 /* ioctl for wrapfd */
-ioctl_none!(wrapfd_get_ioctl, WRAPFD_DEV_IOC, 2);
-ioctl_none!(wrapfd_put_ioctl, WRAPFD_DEV_IOC, 3);
+ioctl_readwrite!(wrapfd_get_state_ioctl, WRAPFD_DEV_IOC, 1, wrapfd_get_state);
+ioctl_none!(wrapfd_acquire_ownership_ioctl, WRAPFD_DEV_IOC, 2);
+ioctl_none!(wrapfd_release_ownership_ioctl, WRAPFD_DEV_IOC, 3);
 ioctl_write_ptr!(wrapfd_load_ioctl, WRAPFD_DEV_IOC, 4, wrapfd_load);
 ioctl_write_ptr!(wrapfd_rewrap_ioctl, WRAPFD_DEV_IOC, 5, wrapfd_rewrap);
 ioctl_none!(wrapfd_empty_ioctl, WRAPFD_DEV_IOC, 6);
