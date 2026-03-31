@@ -179,7 +179,7 @@ pub fn rewrap(wrapfd: OwnedFd, prot: u64) -> nix::Result<OwnedFd> {
 ///
 /// # Arguments
 /// - `wrapfd`: An fd from [WrapfdDriver::wrap].
-pub fn empty(wrapfd: OwnedFd) -> nix::Result<()> {
+pub fn empty(wrapfd: BorrowedFd) -> nix::Result<()> {
     // SAFETY: The wrapfd_empty_ioctl is a generated ioctl. The OwnedFd is
     // consumed, ensuring the fd (the wrap) is closed after this operation.
     unsafe { ioctls::wrapfd_empty_ioctl(wrapfd.as_raw_fd())? };
@@ -257,7 +257,7 @@ pub unsafe extern "C" fn wrapfd_driver_wrap(
     driver: *mut WrapfdDriver,
     fd: RawFd,
     prot: u64,
-) -> i32 {
+) -> RawFd {
     if driver.is_null() {
         set_errno(Errno(libc::EINVAL));
         return -1;
@@ -378,7 +378,7 @@ pub unsafe extern "C" fn wrapfd_load(
 /// # Arguments
 /// - `wrapfd`: An fd from [WrapfdDriver::wrap].
 #[no_mangle]
-pub unsafe extern "C" fn wrapfd_rewrap(wrapfd: RawFd, prot: u64) -> i32 {
+pub unsafe extern "C" fn wrapfd_rewrap(wrapfd: RawFd, prot: u64) -> RawFd {
     // SAFETY: Caller gives us an fd; we take ownership as required by the wrap() method.
     let owned_fd = unsafe { OwnedFd::from_raw_fd(wrapfd) };
     handle_nix_result(rewrap(owned_fd, prot), |new_fd| new_fd.into_raw_fd())
@@ -387,15 +387,15 @@ pub unsafe extern "C" fn wrapfd_rewrap(wrapfd: RawFd, prot: u64) -> i32 {
 /// Free the wrapped buffer.
 /// # Safety
 /// The caller ensures that `wrapfd` is a valid file descriptor from [wrapfd_driver_wrap]
-/// throughout the call. The caller donates the ownership of `wrapfd` to this function.
+/// throughout the call.
 ///
 /// # Arguments
 /// - `wrapfd`: An fd from [WrapfdDriver::wrap].
 #[no_mangle]
 pub unsafe extern "C" fn wrapfd_empty(wrapfd: RawFd) -> i32 {
-    // SAFETY: Caller gives us an fd; we take ownership as required by the wrap() method.
-    let owned_fd = unsafe { OwnedFd::from_raw_fd(wrapfd) };
-    handle_nix_result(empty(owned_fd), |_| 0)
+    // SAFETY:  Caller provides a valid wrapfd and it remains valid while the fd is borrowed.
+    let borrowed_fd = unsafe { BorrowedFd::borrow_raw(wrapfd) };
+    handle_nix_result(empty(borrowed_fd), |_| 0)
 }
 
 /// Allow non-owner processes to map the buffer.
