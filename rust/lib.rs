@@ -209,7 +209,7 @@ fn package_into_nix_result(res: i32) -> nix::Result<i32> {
 }
 
 /// Create an instance of a WrapfdDriver and opens the /dev/wrapfd node.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn wrapfd_driver_new() -> *mut WrapfdDriver {
     match WrapfdDriver::new() {
         Ok(driver) => Box::into_raw(Box::new(driver)),
@@ -224,7 +224,7 @@ pub extern "C" fn wrapfd_driver_new() -> *mut WrapfdDriver {
 ///
 /// # Arguments
 /// - `driver`: A pointer to a WrapfdDriver instance.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn wrapfd_driver_destroy(driver: *mut WrapfdDriver) {
     if !driver.is_null() {
         // SAFETY: Reconstruct the box to let it drop and close the dev_fd.
@@ -244,7 +244,7 @@ pub unsafe extern "C" fn wrapfd_driver_destroy(driver: *mut WrapfdDriver) {
 /// - `fd`: The fd to wrap.
 /// - `prot`: Protection flags. Either `PROT_NONE` or bitwise-or of some or all
 ///   of `PROT_READ`, `PROT_WRITE`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn wrapfd_driver_wrap(
     driver: *const WrapfdDriver,
     fd: RawFd,
@@ -272,7 +272,7 @@ pub unsafe extern "C" fn wrapfd_driver_wrap(
 /// # Arguments
 /// - `wrapfd`: The fd to get the state of.
 /// - `state_out`: A pointer that is used to store the wrapfd state.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn wrapfd_get_state(wrapfd: RawFd, state_out: *mut u32) -> i32 {
     if state_out.is_null() {
         return -libc::EINVAL;
@@ -300,7 +300,7 @@ pub unsafe extern "C" fn wrapfd_get_state(wrapfd: RawFd, state_out: *mut u32) ->
 ///
 /// # Arguments
 /// - `wrapfd`: An fd from [wrapfd_driver_wrap].
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn wrapfd_acquire_ownership(wrapfd: RawFd) -> i32 {
     // SAFETY: The wrapfd_acquire_ownership_ioctl is a generated ioctl and
     // the caller guarantees the fd remains valid throughout this call.
@@ -316,7 +316,7 @@ pub unsafe extern "C" fn wrapfd_acquire_ownership(wrapfd: RawFd) -> i32 {
 ///
 /// # Arguments
 /// - `wrapfd`: An fd from [wrapfd_driver_get_state].
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn wrapfd_release_ownership(wrapfd: RawFd) -> i32 {
     // SAFETY: The wrapfd_release_ownership_ioctl is a generated ioctl and
     // the caller guarantees the fd remains valid throughout this call.
@@ -339,7 +339,7 @@ pub unsafe extern "C" fn wrapfd_release_ownership(wrapfd: RawFd) -> i32 {
 /// - `file_offset`: Offset into the file being loaded.
 /// - `buf_offset`: Offset into the buffer we're loading into.
 /// - `len`: Length of the data.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn wrapfd_load(
     wrapfd: RawFd,
     file: RawFd,
@@ -371,7 +371,7 @@ pub unsafe extern "C" fn wrapfd_load(
 ///
 /// # Arguments
 /// - `wrapfd`: An fd from [WrapfdDriver::wrap].
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn wrapfd_rewrap(wrapfd: RawFd, prot: i32) -> RawFd {
     let rewrap = ioctls::wrapfd_rewrap { prot: prot as u32, pad: 0, reserved: 0 };
     // SAFETY: The wrapfd_rewrap_ioctl is a generated ioctl. Caller guarantees wrapfd is a valid
@@ -387,7 +387,7 @@ pub unsafe extern "C" fn wrapfd_rewrap(wrapfd: RawFd, prot: i32) -> RawFd {
 ///
 /// # Arguments
 /// - `wrapfd`: An fd from [WrapfdDriver::wrap].
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn wrapfd_empty(wrapfd: RawFd) -> i32 {
     // SAFETY: The wrapfd_empty_ioctl is a generated ioctl and caller guarantees that the
     // wrapfd remains valid throughout this call.
@@ -403,7 +403,7 @@ pub unsafe extern "C" fn wrapfd_empty(wrapfd: RawFd) -> i32 {
 ///
 /// # Arguments
 /// - `wrapfd`: An fd from [WrapfdDriver::wrap].
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn wrapfd_allow_guests(wrapfd: RawFd) -> i32 {
     // SAFETY: The wrapfd_allow_guests_ioctl is a generated ioctl. Caller guarantees that wrapfd
     // remains valid throughout this call.
@@ -419,7 +419,7 @@ pub unsafe extern "C" fn wrapfd_allow_guests(wrapfd: RawFd) -> i32 {
 ///
 /// # Arguments
 /// - `wrapfd`: An fd from [WrapfdDriver::wrap].
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn wrapfd_prohibit_guests(wrapfd: RawFd) -> i32 {
     // SAFETY: The wrapfd_prohibit_guests_ioctl is a generated ioctl. Caller guarantees that wrapfd
     // remains valid throughout this call.
