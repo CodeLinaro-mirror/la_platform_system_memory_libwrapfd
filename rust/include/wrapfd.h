@@ -18,6 +18,9 @@
 #define LIBWRAPFD_WRAPFD_H
 
 #include <stdint.h>
+#include <sys/cdefs.h>
+
+__BEGIN_DECLS
 
 struct WrapfdDriver;
 
@@ -197,5 +200,7 @@ int32_t wrapfd_allow_guests(int wrapfd);
  * -ENOENT if the fd is empty (i.e. it is not wrapping an underlying buffer).
  */
 int32_t wrapfd_prohibit_guests(int wrapfd);
+
+__END_DECLS
 
 #endif  // LIBWRAPFD_WRAPFD_H
