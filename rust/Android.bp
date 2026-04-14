@@ -39,7 +39,7 @@ rust_ffi_static {
     crate_name: "wrapfd",
     srcs: ["lib.rs"],
     rustlibs: [
-        "libnix",
+        "libnix_0_29_0",
         "libbitflags",
         "liblibc",
         "liberrno",
@@ -63,7 +63,7 @@ rust_library {
     crate_name: "wrapfd",
     srcs: ["lib.rs"],
     rustlibs: [
-        "libnix",
+        "libnix_0_29_0",
         "libbitflags",
         "liblibc",
         "liberrno",
@@ -84,7 +84,7 @@ rust_test {
         "liblibc",
         "liblog_rust",
         "libmemmap2",
-        "libnix",
+        "libnix_0_29_0",
         "libpage_size",
         "librand",
         "libtempfile",
