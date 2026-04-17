@@ -53,6 +53,9 @@ rust_ffi_static {
 cc_library_shared {
     name: "libwrapfd",
     whole_static_libs: ["libwrapfd_ffi"],
+    llndk: {
+        symbol_file: "libwrapfd.map.txt",
+    },
 }
 
 rust_library {

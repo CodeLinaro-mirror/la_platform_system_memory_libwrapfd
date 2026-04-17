@@ -1,0 +1,16 @@
+LIBWRAPFD {
+  global:
+   wrapfd_driver_new; # llndk
+   wrapfd_driver_destroy; # llndk
+   wrapfd_driver_wrap; # llndk
+   wrapfd_get_state; # llndk
+   wrapfd_acquire_ownership; # llndk
+   wrapfd_release_ownership; # llndk
+   wrapfd_load; # llndk
+   wrapfd_rewrap; # llndk
+   wrapfd_empty; # llndk
+   wrapfd_allow_guests; # llndk
+   wrapfd_prohibit_guests; # llndk
+  local:
+    *;
+};
