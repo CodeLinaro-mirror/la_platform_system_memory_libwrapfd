@@ -44,14 +44,13 @@ bitflags::bitflags! {
 pub struct WrapfdDriver {
     dev_fd: OwnedFd,
 }
+
 impl WrapfdDriver {
     /// Opens the driver device node.
     pub fn new() -> nix::Result<WrapfdDriver> {
-        open("/dev/wrapfd", OFlag::O_RDONLY, Mode::empty()).map(|fd| WrapfdDriver {
-            // SAFETY: open() returns a raw fd that is owned by the OwnedFd.
-            dev_fd: unsafe { OwnedFd::from_raw_fd(fd) },
-        })
+        open("/dev/wrapfd", OFlag::O_RDONLY, Mode::empty()).map(|fd| WrapfdDriver { dev_fd: fd })
     }
+
     /// Wraps a buffer represented by a file descriptor.
     ///
     /// # Arguments
