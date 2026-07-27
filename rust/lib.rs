@@ -15,7 +15,7 @@
 //! Wrappers for wrapfd driver.
 
 use nix::errno::Errno;
-use nix::fcntl::{open, OFlag};
+use nix::fcntl::{OFlag, open};
 use nix::sys::stat::Mode;
 use std::os::fd::FromRawFd;
 use std::os::unix::io::{AsRawFd, BorrowedFd, OwnedFd, RawFd};
@@ -122,11 +122,7 @@ impl<'a> WrapfdOwnershipGuard<'a> {
 
     /// Releases ownership of the wrapfd.
     pub fn release_ownership(&mut self) -> nix::Result<()> {
-        if let Some(fd) = self.fd.take() {
-            release_ownership(fd)
-        } else {
-            Ok(())
-        }
+        if let Some(fd) = self.fd.take() { release_ownership(fd) } else { Ok(()) }
     }
 }
 

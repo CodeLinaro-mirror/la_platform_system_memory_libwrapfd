@@ -15,12 +15,12 @@
 use dmabufheap::{BufferAllocator, SyncType_kSyncReadWrite};
 use googletest::prelude::*;
 use libc::{
-    c_void, EACCES, EBUSY, EINVAL, ENOENT, FD_CLOEXEC, F_GETFD, MAP_FAILED, MAP_SHARED, PROT_READ,
-    PROT_WRITE,
+    EACCES, EBUSY, EINVAL, ENOENT, F_GETFD, FD_CLOEXEC, MAP_FAILED, MAP_SHARED, PROT_READ,
+    PROT_WRITE, c_void,
 };
 use memmap2::{Mmap, MmapMut};
 use nix::errno::Errno;
-use std::fs::{read_to_string, File};
+use std::fs::{File, read_to_string};
 use std::io::Write;
 use std::os::fd::{AsFd, AsRawFd, BorrowedFd, OwnedFd};
 use std::path::{Path, PathBuf};
