@@ -15,12 +15,12 @@
 use dmabufheap::{BufferAllocator, SyncType_kSyncReadWrite};
 use googletest::prelude::*;
 use libc::{
-    c_void, EACCES, EBUSY, EINVAL, ENOENT, FD_CLOEXEC, F_GETFD, MAP_FAILED, MAP_SHARED, PROT_READ,
-    PROT_WRITE,
+    EACCES, EBUSY, EINVAL, ENOENT, F_GETFD, FD_CLOEXEC, MAP_FAILED, MAP_SHARED, PROT_READ,
+    PROT_WRITE, c_void,
 };
 use memmap2::{Mmap, MmapMut};
 use nix::errno::Errno;
-use std::fs::{read_to_string, File};
+use std::fs::{File, read_to_string};
 use std::io::Write;
 use std::os::fd::{AsFd, AsRawFd, BorrowedFd, OwnedFd};
 use std::path::{Path, PathBuf};
@@ -43,20 +43,25 @@ struct WrapfdTestMetadata {
 impl WrapfdTestMetadata {
     const FILE_SZ_PAGES: usize = 100;
 
-    fn new() -> Result<Self> {
+    fn new() -> std::result::Result<Self, Errno> {
         let page_sz = page_size::get();
         let buf_sz = Self::FILE_SZ_PAGES * page_sz;
 
         let allocator = BufferAllocator::new();
-        let buf_fd = allocator.alloc_system(true, buf_sz)?;
+        let buf_fd =
+            allocator.alloc_system(true, buf_sz).map_err(|e| nix::errno::Errno::from_raw(e.0))?;
 
         let mut content_buf: Vec<u8> = Vec::with_capacity(buf_sz);
         for _ in 0..buf_sz {
             content_buf.push(rand::random_range(32..127))
         }
 
-        let mut content_file = tempfile()?;
-        content_file.write_all(&content_buf)?;
+        let io_err_to_errno = |e: std::io::Error| {
+            e.raw_os_error().map(nix::errno::Errno::from_raw).unwrap_or(nix::errno::Errno::EINVAL)
+        };
+
+        let mut content_file = tempfile().map_err(io_err_to_errno)?;
+        content_file.write_all(&content_buf).map_err(io_err_to_errno)?;
 
         let driver = WrapfdDriver::new()?;
         Ok(Self { driver, buf_fd, page_sz, buf_sz, content_buf, content_file })
@@ -73,8 +78,13 @@ impl StaticFixture for WrapfdTestFixture {
             return Ok(Self { metadata: None });
         }
 
-        let metadata = WrapfdTestMetadata::new()?;
-        Ok(Self { metadata: Some(metadata) })
+        // libwrapfd will report ENOTSUP if the kernel is using the old wrapfd UAPI, in which case
+        // the current structures are incompatible, so skip the tests.
+        match WrapfdTestMetadata::new() {
+            Ok(metadata) => Ok(Self { metadata: Some(metadata) }),
+            Err(Errno::ENOTSUP) => Ok(Self { metadata: None }),
+            Err(e) => Err(e.into()),
+        }
     }
 }
 

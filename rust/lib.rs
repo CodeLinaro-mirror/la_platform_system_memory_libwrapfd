@@ -15,7 +15,7 @@
 //! Wrappers for wrapfd driver.
 
 use nix::errno::Errno;
-use nix::fcntl::{open, OFlag};
+use nix::fcntl::{OFlag, open};
 use nix::sys::stat::Mode;
 use std::os::fd::FromRawFd;
 use std::os::unix::io::{AsRawFd, BorrowedFd, OwnedFd, RawFd};
@@ -46,9 +46,36 @@ pub struct WrapfdDriver {
 }
 
 impl WrapfdDriver {
+    fn wrap_optional_fd(&self, fd: Option<BorrowedFd>, prot: i32) -> nix::Result<OwnedFd> {
+        const INVALID_FD: RawFd = -1;
+        let raw_fd = fd.map_or(INVALID_FD, |fd| fd.as_raw_fd());
+        // SAFETY: The driver instance is valid, wrapfd_driver_wrap() does not mutate it, and
+        // raw_fd remains valid as long as it is borrowed, or is known-invalid and
+        // passed only to generate an error condition.
+        let res = unsafe { wrapfd_driver_wrap(self as *const WrapfdDriver, raw_fd, prot) };
+        package_into_nix_result(res).map(|wrapfd| {
+            // SAFETY: wrapfd is a new, valid file descriptor returned by the driver if the wrap
+            // ioctl command executes successfully, and we take exclusive ownership of the fd.
+            unsafe { OwnedFd::from_raw_fd(wrapfd) }
+        })
+    }
     /// Opens the driver device node.
     pub fn new() -> nix::Result<WrapfdDriver> {
-        open("/dev/wrapfd", OFlag::O_RDONLY, Mode::empty()).map(|fd| WrapfdDriver { dev_fd: fd })
+        let dev_fd = open("/dev/wrapfd", OFlag::O_RDONLY, Mode::empty())?;
+        let driver = WrapfdDriver { dev_fd };
+        // Probe driver ioctl compatibility by not passing an fd to wrap. This should ultimately
+        // fail with EBADF. If it does, then that means that we actually ran the logic that handles
+        // the wrap ioctl command, and the driver works as expected.
+        //
+        // If the kernel and userspace header definitions mismatch (e.g. struct wrapfd_wrap size
+        // changed), the ioctl command code will differ and the kernel returns ENOTTY. We remap
+        // ENOTTY to ENOTSUP to not leak implementation details about the WrapfdDriver object.
+        match driver.wrap_optional_fd(None, libc::PROT_READ) {
+            Err(Errno::EBADF) => Ok(driver),
+            Err(Errno::ENOTTY) => Err(Errno::ENOTSUP),
+            Err(e) => Err(e),
+            Ok(_) => unreachable!("The wrap ioctl command must not succeed given an invalid fd."),
+        }
     }
 
     /// Wraps a buffer represented by a file descriptor.
@@ -58,13 +85,7 @@ impl WrapfdDriver {
     /// - `prot`: Protection flags. Either `PROT_NONE` or bitwise-or of some or all
     ///   of `PROT_READ`, `PROT_WRITE`, and `PROT_EXEC`.
     pub fn wrap(&self, fd: BorrowedFd, prot: i32) -> nix::Result<OwnedFd> {
-        // SAFETY: The driver instance is valid, wrapfd_driver_wrap() does not mutate it, and fd
-        // remains valid as long as it is borrowed.
-        let res = unsafe { wrapfd_driver_wrap(self as *const WrapfdDriver, fd.as_raw_fd(), prot) };
-        package_into_nix_result(res).map(|wrapfd| {
-            // SAFETY: raw_fd is a new, valid file descriptor.
-            unsafe { OwnedFd::from_raw_fd(wrapfd) }
-        })
+        self.wrap_optional_fd(Some(fd), prot)
     }
 }
 
@@ -122,11 +143,7 @@ impl<'a> WrapfdOwnershipGuard<'a> {
 
     /// Releases ownership of the wrapfd.
     pub fn release_ownership(&mut self) -> nix::Result<()> {
-        if let Some(fd) = self.fd.take() {
-            release_ownership(fd)
-        } else {
-            Ok(())
-        }
+        if let Some(fd) = self.fd.take() { release_ownership(fd) } else { Ok(()) }
     }
 }
 
